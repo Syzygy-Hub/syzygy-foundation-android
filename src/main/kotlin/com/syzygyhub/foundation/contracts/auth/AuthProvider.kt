@@ -26,7 +26,8 @@ interface AuthProvider {
     fun authenticate(token: AuthToken)
 
     /**
-     * Attempts to obtain a fresh [AuthToken] using the current refresh token.
+     * The canonical way to obtain a fresh [AuthToken] using the current refresh
+     * token. See [refreshToken] for a `Boolean` convenience.
      *
      * Suspends while the refresh is in progress. Transitions [state] to
      * [AuthState.Refreshing] during the operation and to
@@ -53,7 +54,8 @@ interface AuthProvider {
     suspend fun authenticateWithBiometric(reason: String): Boolean
 
     /**
-     * Attempts to refresh the current access token using the stored refresh token.
+     * Convenience form of [refresh] for callers that only need to know whether
+     * it worked.
      *
      * Suspends while the refresh is in progress.
      *

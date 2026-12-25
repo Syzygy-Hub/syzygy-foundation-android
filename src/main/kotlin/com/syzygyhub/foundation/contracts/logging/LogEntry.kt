@@ -6,8 +6,7 @@ import com.syzygyhub.foundation.primitives.time.SyzygyTimestamp
  * A single structured log record.
  *
  * [metadata] values are [String] rather than [Any] for serialization safety
- * and safe coroutine boundary crossing — mirrors the same decision made for
- * [AnalyticsEvent.properties].
+ * and safe coroutine boundary crossing.
  *
  * [error] is deliberately excluded from [equals] and [hashCode] because
  * [Throwable] does not implement value equality. Two entries with the same

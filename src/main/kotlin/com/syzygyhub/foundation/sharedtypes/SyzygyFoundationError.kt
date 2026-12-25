@@ -1,15 +1,46 @@
 package com.syzygyhub.foundation.sharedtypes
 
-sealed class SyzygyFoundationError(message: String, cause: Throwable? = null) : Exception(message, cause) {
-    class Network(cause: Throwable? = null) : SyzygyFoundationError("Network error", cause)
+import com.syzygyhub.foundation.errors.SyzygyError
+import com.syzygyhub.foundation.errors.SyzygyErrorCode
+import com.syzygyhub.foundation.errors.SyzygyErrorSeverity
 
-    class Authentication(cause: Throwable? = null) : SyzygyFoundationError("Authentication error", cause)
+/**
+ * The errors Foundation contracts report, as [SyzygyError]s.
+ *
+ * Severity is [SyzygyErrorSeverity.ERROR] for every case except [Cancelled],
+ * which is [SyzygyErrorSeverity.INFO].
+ */
+sealed class SyzygyFoundationError(
+    override val message: String,
+    final override val code: SyzygyErrorCode,
+    cause: Throwable? = null,
+) : Exception(message, cause),
+    SyzygyError {
+    final override val severity: SyzygyErrorSeverity
+        get() =
+            if (code == SyzygyErrorCode.cancelled) SyzygyErrorSeverity.INFO else SyzygyErrorSeverity.ERROR
 
-    object NotFound : SyzygyFoundationError("Not found")
+    final override val underlyingError: Throwable?
+        get() = cause
 
-    object Timeout : SyzygyFoundationError("Timeout")
+    /** A transport-level failure (`network_unavailable`). */
+    class Network(cause: Throwable? = null) :
+        SyzygyFoundationError("Network error", SyzygyErrorCode.networkUnavailable, cause)
 
-    object Cancelled : SyzygyFoundationError("Cancelled")
+    /** An authentication or token failure (`unauthenticated`). */
+    class Authentication(cause: Throwable? = null) :
+        SyzygyFoundationError("Authentication error", SyzygyErrorCode.unauthenticated, cause)
 
-    class Unknown(cause: Throwable? = null) : SyzygyFoundationError("Unknown error", cause)
+    /** The resource does not exist (`not_found`). */
+    object NotFound : SyzygyFoundationError("Not found", SyzygyErrorCode.notFound)
+
+    /** The operation timed out (`timeout`). */
+    object Timeout : SyzygyFoundationError("Timeout", SyzygyErrorCode.timeout)
+
+    /** The operation was cancelled (`cancelled`). */
+    object Cancelled : SyzygyFoundationError("Cancelled", SyzygyErrorCode.cancelled)
+
+    /** An unclassified failure (`unknown`). */
+    class Unknown(cause: Throwable? = null) :
+        SyzygyFoundationError("Unknown error", SyzygyErrorCode.unknown, cause)
 }

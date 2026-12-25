@@ -5,7 +5,7 @@ plugins {
 }
 
 // Single canonical version source — bump only this value on each release.
-val syzygyVersion = "3.0.0"
+val syzygyVersion = "3.5.0"
 
 group = "com.github.Syzygy-Hub"
 version = syzygyVersion
@@ -110,6 +110,22 @@ publishing {
             version = syzygyVersion
             artifact(testingSupportJar)
             artifact(testingSupportSourcesJar)
+            // No software component backs this publication, so the POM has to
+            // declare what the testing classes need.
+            pom.withXml {
+                val dependencies = asNode().appendNode("dependencies")
+                listOf(
+                    Triple("com.github.Syzygy-Hub", "syzygy-foundation-android", syzygyVersion),
+                    Triple("org.jetbrains.kotlinx", "kotlinx-coroutines-core", libs.versions.coroutines.get()),
+                ).forEach { (group, artifact, dependencyVersion) ->
+                    dependencies.appendNode("dependency").apply {
+                        appendNode("groupId", group)
+                        appendNode("artifactId", artifact)
+                        appendNode("version", dependencyVersion)
+                        appendNode("scope", "compile")
+                    }
+                }
+            }
         }
     }
 }
@@ -117,6 +133,8 @@ publishing {
 // Use JUnit Platform (JUnit 5) as the test engine.
 tasks.withType<Test> {
     useJUnitPlatform()
+    // The version test reads the manifest, so a manifest change must re-run tests.
+    inputs.file("syzygy.yml")
 }
 
 // ---------------------------------------------------------------------------

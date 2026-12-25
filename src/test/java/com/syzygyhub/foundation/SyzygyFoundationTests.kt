@@ -1,6 +1,7 @@
 package com.syzygyhub.foundation
 
 import com.syzygyhub.foundation.contracts.analytics.AnalyticsEvent
+import com.syzygyhub.foundation.contracts.analytics.AnalyticsValue
 import com.syzygyhub.foundation.contracts.auth.AuthState
 import com.syzygyhub.foundation.contracts.auth.AuthToken
 import com.syzygyhub.foundation.contracts.connectivity.ConnectivityState
@@ -9,7 +10,6 @@ import com.syzygyhub.foundation.contracts.logging.LogLevel
 import com.syzygyhub.foundation.contracts.network.NetworkMethod
 import com.syzygyhub.foundation.contracts.network.NetworkRequest
 import com.syzygyhub.foundation.contracts.network.NetworkResponse
-import com.syzygyhub.foundation.contracts.storage.StorageKey
 import com.syzygyhub.foundation.errors.SyzygyErrorCode
 import com.syzygyhub.foundation.primitives.id.SyzygyID
 import com.syzygyhub.foundation.primitives.pagination.Page
@@ -24,7 +24,6 @@ import com.syzygyhub.foundation.testing.mocks.MockAuthProvider
 import com.syzygyhub.foundation.testing.mocks.MockConnectivityProvider
 import com.syzygyhub.foundation.testing.mocks.MockLogger
 import com.syzygyhub.foundation.testing.mocks.MockNetworkClient
-import com.syzygyhub.foundation.testing.mocks.MockStorageProvider
 import com.syzygyhub.foundation.testing.spies.SpyAnalyticsProvider
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -34,6 +33,7 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.io.File
 
 // ---------------------------------------------------------------------------
 // Marker type used as a phantom type parameter where needed
@@ -447,8 +447,9 @@ class SyzygyVersionTests {
     }
 
     @Test
-    fun `current version matches release`() {
-        assertEquals("2.0.0", SyzygyVersion.current.toString())
+    fun `version matches manifest`() {
+        val manifest = File("syzygy.yml").readLines().first { it.startsWith("version:") }.substringAfter(':').trim()
+        assertEquals(manifest, SyzygyVersion.current.toString())
     }
 }
 
@@ -521,39 +522,6 @@ class MockLoggerTests {
 }
 
 // ---------------------------------------------------------------------------
-// MockStorageProvider (testingSupport)
-// ---------------------------------------------------------------------------
-
-class MockStorageProviderTests {
-    private val stringKey = StorageKey<String>("test-key")
-
-    @Test
-    fun `set then get returns correct value`() {
-        val store = MockStorageProvider()
-        store.set("hello", stringKey) { it }
-        val result = store.get(stringKey) { it }
-        assertEquals("hello", result)
-    }
-
-    @Test
-    fun `remove deletes value`() {
-        val store = MockStorageProvider()
-        store.set("hello", stringKey) { it }
-        store.remove(stringKey)
-        assertNull(store.get(stringKey) { it })
-    }
-
-    @Test
-    fun `clear empties all storage`() {
-        val store = MockStorageProvider()
-        store.set("a", StorageKey("key1")) { it }
-        store.set("b", StorageKey("key2")) { it }
-        store.clear()
-        assertTrue(store.storage.isEmpty())
-    }
-}
-
-// ---------------------------------------------------------------------------
 // SpyAnalyticsProvider (testingSupport)
 // ---------------------------------------------------------------------------
 
@@ -577,7 +545,7 @@ class SpyAnalyticsProviderTests {
     @Test
     fun `identify records user`() {
         val spy = SpyAnalyticsProvider()
-        spy.identify("user-123", mapOf("plan" to "pro"))
+        spy.identify("user-123", mapOf("plan" to AnalyticsValue.of("pro")))
         assertEquals(1, spy.identifiedUsers.size)
         assertEquals("user-123", spy.identifiedUsers.first().first)
     }

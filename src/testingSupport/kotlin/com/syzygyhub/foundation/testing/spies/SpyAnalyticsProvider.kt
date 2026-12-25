@@ -2,6 +2,7 @@ package com.syzygyhub.foundation.testing.spies
 
 import com.syzygyhub.foundation.contracts.analytics.AnalyticsEvent
 import com.syzygyhub.foundation.contracts.analytics.AnalyticsProvider
+import com.syzygyhub.foundation.contracts.analytics.AnalyticsValue
 
 /**
  * An [AnalyticsProvider] spy that records all calls made to it.
@@ -14,7 +15,7 @@ class SpyAnalyticsProvider : AnalyticsProvider {
     val trackedEvents: MutableList<AnalyticsEvent> = mutableListOf()
 
     /** All (userId, traits) pairs passed to [identify], in order. */
-    val identifiedUsers: MutableList<Pair<String, Map<String, String>>> = mutableListOf()
+    val identifiedUsers: MutableList<Pair<String, Map<String, AnalyticsValue>>> = mutableListOf()
 
     /** Number of times [reset] has been called. */
     var resetCallCount: Int = 0
@@ -26,7 +27,7 @@ class SpyAnalyticsProvider : AnalyticsProvider {
 
     override fun identify(
         userId: String,
-        traits: Map<String, String>,
+        traits: Map<String, AnalyticsValue>,
     ) {
         identifiedUsers.add(userId to traits)
     }
