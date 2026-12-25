@@ -3,35 +3,35 @@ package com.syzygyhub.foundation.contracts.storage
 /**
  * Contract for key-value persistent storage.
  *
- * Android JVM interfaces cannot declare reified generic functions, so each
- * operation accepts explicit [serializer] / [deserializer] lambdas. This
- * mirrors the pattern used in idiomatic Android DataStore / SharedPreferences
- * wrappers and avoids unsafe reflection-based type tokens.
+ * Every operation suspends and may fail by throwing. Values are converted by
+ * the [StorageKey]'s codec; implementations should use [StorageKey.encode] and
+ * [StorageKey.decode] so that conversion failures surface as
+ * [SyzygyStorageError].
  */
 interface StorageProvider {
     /**
-     * Retrieves the value associated with [key], using [deserializer] to
-     * convert the stored string representation, or returns `null` if no
-     * value is stored.
+     * Returns the stored value for [key], or [StorageKey.defaultValue] when
+     * nothing is stored, or `null` when there is no default either.
+     *
+     * @throws SyzygyStorageError with code `decoding_failed` if the stored
+     *   value cannot be decoded.
      */
-    fun <T : Any> get(
-        key: StorageKey<T>,
-        deserializer: (String) -> T,
-    ): T?
+    suspend fun <T : Any> get(key: StorageKey<T>): T?
 
     /**
-     * Stores [value] under [key], using [serializer] to convert the value
-     * to its string representation.
+     * Stores [value] under [key].
+     *
+     * @throws SyzygyStorageError with code `encoding_failed` if [value] cannot
+     *   be encoded.
      */
-    fun <T : Any> set(
+    suspend fun <T : Any> set(
         value: T,
         key: StorageKey<T>,
-        serializer: (T) -> String,
     )
 
-    /** Removes any value stored under [key]. */
-    fun <T : Any> remove(key: StorageKey<T>)
+    /** Removes any value stored under [key]. Removing a missing key succeeds. */
+    suspend fun <T : Any> remove(key: StorageKey<T>)
 
     /** Removes all values from the store. */
-    fun clear()
+    suspend fun clear()
 }

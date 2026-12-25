@@ -1,4 +1,4 @@
-[![Android](https://img.shields.io/badge/Android-Kotlin-7F77DD?style=flat)](https://developer.android.com/) [![Kotlin](https://img.shields.io/badge/Kotlin-2.0-1D9E75?logo=kotlin&logoColor=white&style=flat)](https://kotlinlang.org) [![CI](https://img.shields.io/github/actions/workflow/status/Syzygy-Hub/syzygy-foundation-android/ci.yml?label=ci&style=flat)](https://github.com/Syzygy-Hub/syzygy-foundation-android/actions/workflows/ci.yml) [![Version](https://img.shields.io/badge/version-3.0.0-D85A30?style=flat)](https://github.com/Syzygy-Hub/syzygy-foundation-android/releases) [![License](https://img.shields.io/badge/License-MIT-green?style=flat)](LICENSE)
+[![Android](https://img.shields.io/badge/Android-Kotlin-7F77DD?style=flat)](https://developer.android.com/) [![Kotlin](https://img.shields.io/badge/Kotlin-2.0-1D9E75?logo=kotlin&logoColor=white&style=flat)](https://kotlinlang.org) [![CI](https://img.shields.io/github/actions/workflow/status/Syzygy-Hub/syzygy-foundation-android/ci.yml?label=ci&style=flat)](https://github.com/Syzygy-Hub/syzygy-foundation-android/actions/workflows/ci.yml) [![Version](https://img.shields.io/badge/version-3.5.0-D85A30?style=flat)](https://github.com/Syzygy-Hub/syzygy-foundation-android/releases) [![License](https://img.shields.io/badge/License-MIT-green?style=flat)](LICENSE)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Syzygy-Hub/.github/main/brand/assets/banners/syzygy-banner-dark-1200.png">
@@ -11,7 +11,7 @@ The root layer of the Syzygy ecosystem — providing SharedTypes, base protocols
 
 ## About
 
-syzygy-foundation-android is the base layer every other Syzygy Android library depends on. It defines the interfaces that Services implements, the value types that UI and Core consume, and the error types the whole stack shares. Nothing in Foundation has behaviour beyond property storage — no network calls, no platform APIs, no business logic. Swap any implementation in Services or Core by conforming to these contracts; Foundation never needs to change.
+syzygy-foundation-android is the base layer every other Syzygy Android library depends on. It defines the interfaces that Services implements, the value types that UI and Core consume, and the error types the whole stack shares. Foundation holds contracts and small value types — no network calls, no persistence, no business logic. Swap any implementation in Services or Core by conforming to these contracts; Foundation never needs to change.
 
 ## Role in the Syzygy Ecosystem
 
@@ -26,9 +26,8 @@ Foundation defines the shared contracts that all peer layers consume. These cont
 - **`NetworkClientProtocol`** — abstracts HTTP networking so any peer layer can make network requests without depending on a concrete implementation. `syzygy-services-android` provides the concrete OkHttp implementation.
 - **`AuthProvider`** — abstracts authentication and token management. `syzygy-services-android` provides the concrete OAuth and SharedPreferences implementations.
 - **`StorageProvider`** — abstracts local persistence. `syzygy-services-android` provides the concrete SharedPreferences implementation.
+- **`WebSocketProvider`** — abstracts WebSocket connections. `syzygy-services-android` provides the concrete OkHttp implementation.
 - **`LoggerProtocol`** — abstracts logging and observability so all peer layers can log without depending on a specific logging framework.
-
-> These contracts are currently defined as planned interfaces. Concrete implementations will ship with `syzygy-services-android` in Phase 2 of the ecosystem roadmap.
 
 ## Release Process
 
@@ -72,13 +71,21 @@ A pre-existing **Gradle 10 deprecation warning** is emitted during configuration
 // In settings.gradle.kts
 dependencyResolutionManagement {
     repositories {
+        mavenCentral()
         maven { url = uri("https://jitpack.io") }
     }
 }
+```
 
+```kotlin
 // In build.gradle.kts
-api("com.github.Syzygy-Hub:syzygy-foundation-android:3.0.0")
-testImplementation("com.github.Syzygy-Hub:syzygy-foundation-android:3.0.0") // for testingSupport
+dependencies {
+    api("com.github.Syzygy-Hub:syzygy-foundation-android:3.5.0")
+    // Mocks, spies and fixtures (testingSupport), for tests only
+    testImplementation(
+        "com.github.Syzygy-Hub.syzygy-foundation-android:syzygy-foundation-android-testing:3.5.0:testing-support",
+    )
+}
 ```
 
 ## Architecture
@@ -100,7 +107,7 @@ For the full ecosystem architecture see [syzygy-ecosystem.md](https://github.com
 
 - `SyzygyID<T>` — phantom-typed UUID-backed identifier preventing accidental ID mixing
 - `Page<T>` / `PaginationRequest` — paginated data structures
-- `SyzygyTimestamp` / `SyzygyDuration` / `TimeProvider` — cross-platform time primitives
+- `SyzygyTimestamp` / `SyzygyDuration` / `TimeProvider` / `SystemTimeProvider` — cross-platform time primitives
 - `ValidationResult` / `ValidationRule` — validation contract and result type
 
 ### Contracts
@@ -138,10 +145,97 @@ interface AuthProvider {
 }
 ```
 
+`refresh()` is the canonical way to renew a token: it returns the new `AuthToken` or throws. `refreshToken()` is a convenience that only reports success as a `Boolean`.
+
+Observe authentication state by collecting `state`; a new collector receives the current value first:
+
+```kotlin
+suspend fun observeAuth(auth: AuthProvider) {
+    auth.state.collect { state ->
+        when (state) {
+            is AuthState.Authenticated -> println("Signed in")
+            is AuthState.Expired -> println("Session expired")
+            AuthState.Refreshing -> println("Refreshing")
+            AuthState.Unauthenticated -> println("Signed out")
+        }
+    }
+}
+```
+
+#### StorageProvider
+
+```kotlin
+interface StorageProvider {
+    suspend fun <T : Any> get(key: StorageKey<T>): T?
+    suspend fun <T : Any> set(value: T, key: StorageKey<T>)
+    suspend fun <T : Any> remove(key: StorageKey<T>)
+    suspend fun clear()
+}
+```
+
+The key carries the conversion. Built-in keys are `StorageKey.string`, `int`, `long`, `double` and `boolean`; for other types supply a `StorageCodec`. `get` returns the stored value, else the key's `defaultValue`, else `null`. A value that cannot be converted throws `SyzygyStorageError` with code `decoding_failed` or `encoding_failed`. Keys with the same identifier are the same key.
+
+```kotlin
+data class Point(val x: Int, val y: Int)
+
+object PointCodec : StorageCodec<Point> {
+    override fun encode(value: Point): String = "${value.x},${value.y}"
+
+    override fun decode(encoded: String): Point {
+        val (x, y) = encoded.split(",")
+        return Point(x.toInt(), y.toInt())
+    }
+}
+
+suspend fun remember(storage: StorageProvider): Point? {
+    val launches = StorageKey.int("launches", defaultValue = 0)
+    storage.set((storage.get(launches) ?: 0) + 1, launches)
+
+    val origin = StorageKey("origin", PointCodec)
+    storage.set(Point(1, 2), origin)
+    return storage.get(origin)
+}
+```
+
+#### WebSocketProvider
+
+```kotlin
+interface WebSocketProvider {
+    val connectionState: StateFlow<WebSocketConnectionState>  // Disconnected, Connecting, Connected
+    val messages: Flow<WebSocketMessage>                      // Text or Binary
+    suspend fun connect(url: String)
+    suspend fun sendText(message: String)
+    suspend fun sendBinary(data: ByteArray)
+    fun disconnect()  // must not trigger automatic reconnection
+    fun dispose()     // releases everything; later connect fails
+}
+```
+
+`messages` stays usable across `disconnect()` and reconnects, and completes only on `dispose()`. Sending without an open connection, or connecting after `dispose()`, throws `WebSocketError` (code `network_unavailable`).
+
+#### Analytics
+
+`AnalyticsValue` is the one type for event properties and user traits: text, integer, decimal, boolean, list or object. Events compare their values deeply.
+
+```kotlin
+fun recordPurchase(analytics: AnalyticsProvider) {
+    analytics.identify("user-123", mapOf("plan" to AnalyticsValue.of("pro")))
+    analytics.track(
+        AnalyticsEvent(
+            name = "purchase.completed",
+            properties =
+                mapOf(
+                    "total" to AnalyticsValue.of(9.5),
+                    "items" to AnalyticsValue.list(AnalyticsValue.obj("qty" to AnalyticsValue.of(2))),
+                ),
+        ),
+    )
+}
+```
+
 #### Other contracts
 
-- `StorageProvider` / `StorageKey` — type-safe storage contract
-- `AnalyticsProvider` / `AnalyticsEvent` — analytics contract
+- `AnalyticsProvider` / `AnalyticsEvent` / `AnalyticsValue` — analytics contract
 - `LoggerProtocol` / `LogLevel` / `LogEntry` — logging contract
 
 ### Shared Types
@@ -156,84 +250,103 @@ interface AuthProvider {
 - `SyzygyError` — base error interface
 - `SyzygyErrorCode` — typed, extensible error codes
 - `SyzygyErrorSeverity` — error severity levels
-- `SyzygyFoundationError` — typed error sealed class (v2.0.0)
+- `SyzygyFoundationError` — typed error sealed class; every case is a `SyzygyError`
+- `SyzygyStorageError` — storage conversion failures
+- `WebSocketError` — failed WebSocket operations
 
 #### SyzygyFoundationError cases
 
+| Case | `code` | `severity` |
+|---|---|---|
+| `Network(cause)` | `network_unavailable` | `ERROR` |
+| `Authentication(cause)` | `unauthenticated` | `ERROR` |
+| `NotFound` | `not_found` | `ERROR` |
+| `Timeout` | `timeout` | `ERROR` |
+| `Cancelled` | `cancelled` | `INFO` |
+| `Unknown(cause)` | `unknown` | `ERROR` |
+
 ```kotlin
-sealed class SyzygyFoundationError(message: String, cause: Throwable? = null) : Exception(message, cause) {
-    class Network(cause: Throwable? = null)          // transport-level failures
-    class Authentication(cause: Throwable? = null)   // auth/token failures
-    object NotFound                                   // resource not found
-    object Timeout                                    // request timed out
-    object Cancelled                                  // operation was cancelled
-    class Unknown(cause: Throwable? = null)          // unclassified errors
+fun report(
+    error: SyzygyError,
+    logger: LoggerProtocol,
+) {
+    if (error.severity >= SyzygyErrorSeverity.ERROR) {
+        logger.error("${error.code.rawValue}: ${error.message}", error.underlyingError)
+    }
 }
 ```
 
-### Breaking Changes (v2.0.0)
+### Breaking Changes (v3.5.0)
 
-- `NetworkClientProtocol` now requires `fun dispose()` — all implementations must add this method
-- `ConnectivityProvider` now requires `fun dispose()` — all implementations must add this method
-- `AuthProvider` now requires `suspend fun refreshToken(): Boolean` — all implementations must add this method
-- `SyzygyFoundationError` is the new canonical typed error model — error-handling code should migrate to its cases
+Storage, analytics values and the WebSocket contract changed. See the migration list in [CHANGELOG.md](CHANGELOG.md).
 
 ### Testing Support
 
-Add `testingSupport` output as `testImplementation` only.
+Add the `testing-support` artifact as `testImplementation` only (see [Installation](#installation)).
 
-- `MockLogger`, `MockConnectivityProvider`, `MockAuthProvider`, `MockStorageProvider`, `MockNetworkClient`
+- `MockLogger`, `MockConnectivityProvider`, `MockAuthProvider`, `MockStorageProvider`, `MockNetworkClient`, `MockWebSocketProvider`
 - `SpyAnalyticsProvider`
-- `FixtureProvider`, `FixedTimeProvider`
+- `FixtureProvider`, `Fixtures`, `FixedTimeProvider`
 
 ## Usage
 
 ### Implementing a contract
 
 ```kotlin
-import com.syzygyhub.foundation.*
+class HttpNetworkClient : NetworkClientProtocol {
+    override suspend fun execute(request: NetworkRequest): NetworkResponse =
+        withContext(Dispatchers.IO) {
+            val connection = URL(request.url).openConnection() as HttpURLConnection
+            try {
+                connection.requestMethod = request.method.value
+                connection.connectTimeout = (request.timeoutSeconds * 1000).toInt()
+                connection.readTimeout = (request.timeoutSeconds * 1000).toInt()
+                request.headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
+                request.body?.let { body ->
+                    connection.doOutput = true
+                    connection.outputStream.use { it.write(body) }
+                }
+                val status = connection.responseCode
+                val stream = if (status < 400) connection.inputStream else connection.errorStream
+                NetworkResponse(
+                    statusCode = status,
+                    data = stream?.use { it.readBytes() } ?: byteArrayOf(),
+                    headers = emptyMap(),
+                )
+            } catch (e: IOException) {
+                throw SyzygyFoundationError.Network(e)
+            } finally {
+                connection.disconnect()
+            }
+        }
 
-class OkHttpNetworkClient : NetworkClientProtocol {
-    private val client = OkHttpClient()
-
-    override suspend fun execute(request: NetworkRequest): NetworkResponse {
-        val req = Request.Builder().url(request.url)
-            .method(request.method.value, request.body?.toRequestBody())
-            .build()
-        val resp = client.newCall(req).await()
-        return NetworkResponse(
-            statusCode = resp.code,
-            data = resp.body?.bytes() ?: byteArrayOf(),
-            headers = emptyMap()
-        )
-    }
+    override fun dispose() {}
 }
 ```
 
 ### Using a primitive
 
 ```kotlin
-import com.syzygyhub.foundation.*
-
 data class User(val id: SyzygyID<User>)
 data class Post(val id: SyzygyID<Post>)
 
 val userId = SyzygyID.generate<User>()
 val postId = SyzygyID.generate<Post>()
-// userId == postId  // always false — distinct phantom types
+// userId == postId  // does not compile: SyzygyID<User> and SyzygyID<Post> are different types
 ```
 
 ### Using test support
 
 ```kotlin
-import com.syzygyhub.foundation.testing.*
-
-@Test
-fun `fetch returns data`() = runTest {
-    val client = MockNetworkClient()
-    client.enqueue(NetworkResponse(statusCode = 200, data = byteArrayOf(), headers = emptyMap()))
-    val result = client.execute(NetworkRequest(url = "https://example.com", method = NetworkMethod.GET))
-    assertEquals(200, result.statusCode)
+class FetchTests {
+    @Test
+    fun `fetch returns data`() =
+        runBlocking {
+            val client = MockNetworkClient()
+            client.responses.add(NetworkResponse(statusCode = 200, data = byteArrayOf(), headers = emptyMap()))
+            val result = client.execute(NetworkRequest(url = "https://example.com", method = NetworkMethod.GET))
+            assertEquals(200, result.statusCode)
+        }
 }
 ```
 
@@ -250,4 +363,4 @@ Contributions are welcome. Please follow the [Syzygy engineering standards](http
 
 ## License
 
-MIT — see [LICENSE](LICENSE)
+MIT © [Ayush Kumar Sethi](https://github.com/aks5686). See [LICENSE](LICENSE).

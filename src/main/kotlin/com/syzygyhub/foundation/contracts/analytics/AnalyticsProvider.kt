@@ -13,12 +13,12 @@ interface AnalyticsProvider {
     /**
      * Associates the current session with [userId] and optional [traits].
      *
-     * [traits] values are [String] for serialization safety — see
+     * [traits] use the same [AnalyticsValue] type as
      * [AnalyticsEvent.properties].
      */
     fun identify(
         userId: String,
-        traits: Map<String, String>,
+        traits: Map<String, AnalyticsValue>,
     )
 
     /** Clears the currently identified user and resets session state. */

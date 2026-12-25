@@ -1,11 +1,11 @@
 plugins {
-    id("org.jetbrains.kotlin.jvm") version "2.0.21"
-    id("org.jlleitschuh.gradle.ktlint") version "12.1.2"
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.ktlint)
     id("maven-publish")
 }
 
 // Single canonical version source — bump only this value on each release.
-val syzygyVersion = "3.0.0"
+val syzygyVersion = "3.5.0"
 
 group = "com.github.Syzygy-Hub"
 version = syzygyVersion
@@ -35,16 +35,16 @@ sourceSets {
 dependencies {
     // kotlinx-coroutines-core is JetBrains first-party (part of the Kotlin
     // toolchain) and is required for StateFlow used by AuthProvider and
-    // ConnectivityProvider.
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
+    // ConnectivityProvider. api(): StateFlow is part of the public contracts.
+    api(libs.kotlinx.coroutines.core)
 
     // testingSupport compileOnly depends on main — no extra runtime deps.
-    "testingSupportImplementation"("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
+    "testingSupportImplementation"(libs.kotlinx.coroutines.core)
 
     // Unit tests — JUnit 5 (Jupiter) via the Kotlin test wrapper.
-    testImplementation("org.jetbrains.kotlin:kotlin-test-junit5:2.0.21")
-    testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation(libs.kotlin.test.junit5)
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.launcher)
 
     // Make testingSupport classes available inside the test source set so that
     // tests can use MockLogger, SpyAnalyticsProvider, FixedTimeProvider, etc.
@@ -80,6 +80,15 @@ val testingSupportSourcesJar =
 publishing {
     publications {
         create<MavenPublication>("release") {
+            pom {
+                developers {
+                    developer {
+                        id.set("aks5686")
+                        name.set("Ayush Kumar Sethi")
+                        url.set("https://github.com/aks5686")
+                    }
+                }
+            }
             from(components["java"])
             groupId = "com.github.Syzygy-Hub"
             artifactId = "syzygy-foundation-android"
@@ -87,11 +96,36 @@ publishing {
             artifact(mainSourcesJar)
         }
         create<MavenPublication>("testingSupport") {
+            pom {
+                developers {
+                    developer {
+                        id.set("aks5686")
+                        name.set("Ayush Kumar Sethi")
+                        url.set("https://github.com/aks5686")
+                    }
+                }
+            }
             groupId = "com.github.Syzygy-Hub"
             artifactId = "syzygy-foundation-android-testing"
             version = syzygyVersion
             artifact(testingSupportJar)
             artifact(testingSupportSourcesJar)
+            // No software component backs this publication, so the POM has to
+            // declare what the testing classes need.
+            pom.withXml {
+                val dependencies = asNode().appendNode("dependencies")
+                listOf(
+                    Triple("com.github.Syzygy-Hub", "syzygy-foundation-android", syzygyVersion),
+                    Triple("org.jetbrains.kotlinx", "kotlinx-coroutines-core", libs.versions.coroutines.get()),
+                ).forEach { (group, artifact, dependencyVersion) ->
+                    dependencies.appendNode("dependency").apply {
+                        appendNode("groupId", group)
+                        appendNode("artifactId", artifact)
+                        appendNode("version", dependencyVersion)
+                        appendNode("scope", "compile")
+                    }
+                }
+            }
         }
     }
 }
@@ -99,6 +133,8 @@ publishing {
 // Use JUnit Platform (JUnit 5) as the test engine.
 tasks.withType<Test> {
     useJUnitPlatform()
+    // The version test reads the manifest, so a manifest change must re-run tests.
+    inputs.file("syzygy.yml")
 }
 
 // ---------------------------------------------------------------------------
@@ -116,7 +152,7 @@ tasks.withType<Test> {
 val ktlintCli = configurations.create("ktlintCli")
 
 dependencies {
-    ktlintCli("com.pinterest.ktlint:ktlint-cli:1.0.1")
+    ktlintCli(libs.ktlint.cli)
 }
 
 val ktlintCheckSources =
