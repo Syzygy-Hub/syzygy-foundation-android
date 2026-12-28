@@ -1,4 +1,4 @@
-[![Android](https://img.shields.io/badge/Android-Kotlin-7F77DD?style=flat)](https://developer.android.com/) [![Kotlin](https://img.shields.io/badge/Kotlin-2.0-1D9E75?logo=kotlin&logoColor=white&style=flat)](https://kotlinlang.org) [![CI](https://img.shields.io/github/actions/workflow/status/Syzygy-Hub/syzygy-foundation-android/ci.yml?label=ci&style=flat)](https://github.com/Syzygy-Hub/syzygy-foundation-android/actions/workflows/ci.yml) [![Version](https://img.shields.io/badge/version-3.5.0-D85A30?style=flat)](https://github.com/Syzygy-Hub/syzygy-foundation-android/releases) [![License](https://img.shields.io/badge/License-MIT-green?style=flat)](LICENSE)
+[![Android](https://img.shields.io/badge/Android-Kotlin-7F77DD?style=flat)](https://developer.android.com/) [![Kotlin](https://img.shields.io/badge/Kotlin-2.2-1D9E75?logo=kotlin&logoColor=white&style=flat)](https://kotlinlang.org) [![CI](https://img.shields.io/github/actions/workflow/status/Syzygy-Hub/syzygy-foundation-android/ci.yml?label=ci&style=flat)](https://github.com/Syzygy-Hub/syzygy-foundation-android/actions/workflows/ci.yml) [![Version](https://img.shields.io/badge/version-3.5.0-D85A30?style=flat)](https://github.com/Syzygy-Hub/syzygy-foundation-android/releases) [![License](https://img.shields.io/badge/License-MIT-green?style=flat)](LICENSE)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Syzygy-Hub/.github/main/brand/assets/banners/syzygy-banner-dark-1200.png">
@@ -51,7 +51,7 @@ For the full release standard see the [Syzygy-Hub/.github release standard](http
 ## Requirements
 
 - Android API 26+
-- Kotlin 2.0+
+- Kotlin 2.2+
 - Android Studio Ladybug or later
 - AGP 8.0+
 
@@ -59,7 +59,7 @@ For the full release standard see the [Syzygy-Hub/.github release standard](http
 
 ### JDK
 
-Local builds require **JDK 17**. The Gradle daemon JVM is pinned to JDK 17 via `gradle/gradle-daemon-jvm.properties`. Builds with JDK 25 are known to fail due to a Kotlin 2.0.21 version-parsing bug; JDK 21 (LTS) is also compatible.
+Local builds require **JDK 17**. The Gradle daemon JVM is pinned to JDK 17 via `gradle/gradle-daemon-jvm.properties`. Builds with JDK 25 are known to fail; JDK 21 (LTS) is also compatible.
 
 ### Known Gradle Warnings
 

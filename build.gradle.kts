@@ -12,6 +12,8 @@ version = syzygyVersion
 
 kotlin {
     jvmToolchain(17)
+    // Interface default methods are compiled as in 3.5.0, so apps built against it still link.
+    compilerOptions { freeCompilerArgs.add("-jvm-default=disable") }
 }
 
 // ---------------------------------------------------------------------------
