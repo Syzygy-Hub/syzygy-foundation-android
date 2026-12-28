@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [3.5.7] - 2026-12-28
+
+### Added
+- `LoadState<T>` with `startLoading`, `succeed`, `fail` and `map`
+- `appendPage` — joins the next `Page` onto a `LoadState<Page<T>>`
+- `isRetryable` on `SyzygyErrorCode` and `SyzygyError`
+- `DateFormatting` contract and `SyzygyDateStyle`
+
+### Changed
+- Built with Kotlin 2.2.10; binary compatibility with 3.5.0 is kept
+
 ## [3.5.0] - 2026-12-25
 
 ### Added

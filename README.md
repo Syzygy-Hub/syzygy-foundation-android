@@ -1,4 +1,4 @@
-[![Android](https://img.shields.io/badge/Android-Kotlin-7F77DD?style=flat)](https://developer.android.com/) [![Kotlin](https://img.shields.io/badge/Kotlin-2.2-1D9E75?logo=kotlin&logoColor=white&style=flat)](https://kotlinlang.org) [![CI](https://img.shields.io/github/actions/workflow/status/Syzygy-Hub/syzygy-foundation-android/ci.yml?label=ci&style=flat)](https://github.com/Syzygy-Hub/syzygy-foundation-android/actions/workflows/ci.yml) [![Version](https://img.shields.io/badge/version-3.5.0-D85A30?style=flat)](https://github.com/Syzygy-Hub/syzygy-foundation-android/releases) [![License](https://img.shields.io/badge/License-MIT-green?style=flat)](LICENSE)
+[![Android](https://img.shields.io/badge/Android-Kotlin-7F77DD?style=flat)](https://developer.android.com/) [![Kotlin](https://img.shields.io/badge/Kotlin-2.2-1D9E75?logo=kotlin&logoColor=white&style=flat)](https://kotlinlang.org) [![CI](https://img.shields.io/github/actions/workflow/status/Syzygy-Hub/syzygy-foundation-android/ci.yml?label=ci&style=flat)](https://github.com/Syzygy-Hub/syzygy-foundation-android/actions/workflows/ci.yml) [![Version](https://img.shields.io/badge/version-3.5.7-D85A30?style=flat)](https://github.com/Syzygy-Hub/syzygy-foundation-android/releases) [![License](https://img.shields.io/badge/License-MIT-green?style=flat)](LICENSE)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Syzygy-Hub/.github/main/brand/assets/banners/syzygy-banner-dark-1200.png">
@@ -80,10 +80,10 @@ dependencyResolutionManagement {
 ```kotlin
 // In build.gradle.kts
 dependencies {
-    api("com.github.Syzygy-Hub:syzygy-foundation-android:3.5.0")
+    api("com.github.Syzygy-Hub:syzygy-foundation-android:3.5.7")
     // Mocks, spies and fixtures (testingSupport), for tests only
     testImplementation(
-        "com.github.Syzygy-Hub.syzygy-foundation-android:syzygy-foundation-android-testing:3.5.0:testing-support",
+        "com.github.Syzygy-Hub.syzygy-foundation-android:syzygy-foundation-android-testing:3.5.7:testing-support",
     )
 }
 ```
@@ -109,6 +109,9 @@ For the full ecosystem architecture see [syzygy-ecosystem.md](https://github.com
 - `Page<T>` / `PaginationRequest` — paginated data structures
 - `SyzygyTimestamp` / `SyzygyDuration` / `TimeProvider` / `SystemTimeProvider` — cross-platform time primitives
 - `ValidationResult` / `ValidationRule` — validation contract and result type
+- `LoadState<T>` — loading, loaded, empty or failed; a refresh keeps the last value
+- `appendPage` — joins the next `Page` onto a `LoadState<Page<T>>`, ignoring repeated or skipped pages
+- `DateFormatting` / `SyzygyDateStyle` — date formatting contract (no implementation in Foundation)
 
 ### Contracts
 
@@ -250,6 +253,7 @@ fun recordPurchase(analytics: AnalyticsProvider) {
 - `SyzygyError` — base error interface
 - `SyzygyErrorCode` — typed, extensible error codes
 - `SyzygyErrorSeverity` — error severity levels
+- `isRetryable` — on `SyzygyErrorCode` and `SyzygyError`: true for `timeout`, `server_error` and `network_unavailable`
 - `SyzygyFoundationError` — typed error sealed class; every case is a `SyzygyError`
 - `SyzygyStorageError` — storage conversion failures
 - `WebSocketError` — failed WebSocket operations
