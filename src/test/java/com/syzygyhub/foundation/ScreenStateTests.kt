@@ -88,6 +88,27 @@ class LoadStateTests {
         assertEquals(LoadState.Failed<Int>(failure), LoadState.Failed<String>(failure).map(length))
         assertEquals(LoadState.Empty, LoadState.Empty.map { 1 })
     }
+
+    @Test
+    fun `failed states are equal by error code, message and previous value`() {
+        fun error(
+            raw: String,
+            text: String,
+        ) = object : SyzygyError {
+            override val code = SyzygyErrorCode(raw)
+            override val message = text
+            override val severity = SyzygyErrorSeverity.ERROR
+            override val underlyingError: Throwable? = null
+        }
+        val first = LoadState.Failed(error("timeout", "slow"), "a")
+
+        assertEquals(first, LoadState.Failed(error("timeout", "slow"), "a"))
+        assertEquals(first.hashCode(), LoadState.Failed(error("timeout", "slow"), "a").hashCode())
+        assertFalse(first == LoadState.Failed(error("unknown", "slow"), "a"))
+        assertFalse(first == LoadState.Failed(error("timeout", "other"), "a"))
+        assertFalse(first == LoadState.Failed(error("timeout", "slow"), "b"))
+        assertFalse(first == LoadState.Failed<String>(error("timeout", "slow")))
+    }
 }
 
 class AppendPageTests {
@@ -189,6 +210,14 @@ class RetryableTests {
         assertTrue(custom.isRetryable)
         assertTrue(SyzygyFoundationError.Timeout.isRetryable)
         assertFalse(SyzygyFoundationError.NotFound.isRetryable)
+    }
+
+    @Test
+    fun `server_error_5NN is retryable from 500 to 599 only`() {
+        (500..599).forEach { assertTrue(SyzygyErrorCode("server_error_$it").isRetryable, "$it") }
+        listOf("server_error_499", "server_error_600", "server_error_5", "server_error_5000", "server_error_").forEach {
+            assertFalse(SyzygyErrorCode(it).isRetryable, it)
+        }
     }
 }
 

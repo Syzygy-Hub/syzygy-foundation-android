@@ -13,7 +13,7 @@ The root layer of the Syzygy ecosystem — providing SharedTypes, base protocols
 
 syzygy-foundation-android is the base layer every other Syzygy Android library depends on. It defines the interfaces that Services implements, the value types that UI and Core consume, and the error types the whole stack shares. Foundation holds contracts and small value types — no network calls, no persistence, no business logic. Swap any implementation in Services or Core by conforming to these contracts; Foundation never needs to change.
 
-## Role in the Syzygy Ecosystem
+### Role in the Syzygy Ecosystem
 
 `syzygy-foundation-android` is the root layer — the only dependency shared by all peer layers. It depends on nothing. Every peer layer (UI, Core, Services, AI) depends on Foundation and nothing else.
 
@@ -23,24 +23,12 @@ Full ecosystem architecture: [ecosystem-fragment.md](https://github.com/Syzygy-H
 
 Foundation defines the shared contracts that all peer layers consume. These contracts are the abstraction layer that allows UI, Core, Services and AI to each depend on Foundation without depending on each other.
 
-- **`NetworkClientProtocol`** — abstracts HTTP networking so any peer layer can make network requests without depending on a concrete implementation. `syzygy-services-android` provides the concrete OkHttp implementation.
-- **`AuthProvider`** — abstracts authentication and token management. `syzygy-services-android` provides the concrete OAuth and SharedPreferences implementations.
-- **`StorageProvider`** — abstracts local persistence. `syzygy-services-android` provides the concrete SharedPreferences implementation.
-- **`WebSocketProvider`** — abstracts WebSocket connections. `syzygy-services-android` provides the concrete OkHttp implementation.
-- **`LoggerProtocol`** — abstracts logging and observability so all peer layers can log without depending on a specific logging framework.
-
-## Release Process
-
-Releases follow the Syzygy tag-push release flow:
-
-1. Create a `release/X.X.X` branch
-2. Bump the version in `syzygy.yml`, `build.gradle.kts` (`syzygyVersion` variable), the README badge, and `CHANGELOG.md`
-3. Open a PR to `main` and wait for CI to pass
-4. Merge the PR
-5. Push the tag: `git tag X.X.X` and `git push origin X.X.X`
-6. The tag push triggers the org-level release workflow which validates `syzygy.yml` matches the tag, extracts the CHANGELOG entry, and creates the GitHub Release. JitPack auto-builds from the tag.
-
-For the full release standard see the [Syzygy-Hub/.github release standard](https://github.com/Syzygy-Hub/.github/blob/main/engineering/standards/release-standard.md).
+- **`NetworkClientProtocol`** — abstracts HTTP networking so any peer layer can make network requests without depending on a concrete implementation. `syzygy-services-android` provides `OkHttpNetworkClient`.
+- **`AuthProvider`** — abstracts authentication and token management. `syzygy-services-android` provides `JWTAuthProvider`.
+- **`StorageProvider`** — abstracts local persistence. `syzygy-services-android` provides `SecureStorageProvider` and `SharedPreferencesStorageProvider`.
+- **`WebSocketProvider`** — abstracts WebSocket connections. `syzygy-services-android` provides `OkHttpWebSocketProvider`.
+- **`ConnectivityProvider`** — abstracts the online/offline state. `syzygy-services-android` implements it.
+- **`LoggerProtocol`** — abstracts logging so all peer layers can log without depending on a specific logging framework.
 
 ## Platforms
 
@@ -54,16 +42,6 @@ For the full release standard see the [Syzygy-Hub/.github release standard](http
 - Kotlin 2.2+
 - Android Studio Ladybug or later
 - AGP 8.0+
-
-## Development Setup
-
-### JDK
-
-Local builds require **JDK 17**. The Gradle daemon JVM is pinned to JDK 17 via `gradle/gradle-daemon-jvm.properties`. Builds with JDK 25 are known to fail; JDK 21 (LTS) is also compatible.
-
-### Known Gradle Warnings
-
-A pre-existing **Gradle 10 deprecation warning** is emitted during configuration of the `ktlintCli` configuration — it is non-blocking and does not affect build correctness or test results. It will be resolved in a future Gradle 10 migration. This warning is tracked in `build.gradle.kts` with a dated TODO comment.
 
 ## Installation
 
@@ -109,13 +87,13 @@ For the full ecosystem architecture see [syzygy-ecosystem.md](https://github.com
 - `Page<T>` / `PaginationRequest` — paginated data structures
 - `SyzygyTimestamp` / `SyzygyDuration` / `TimeProvider` / `SystemTimeProvider` — cross-platform time primitives
 - `ValidationResult` / `ValidationRule` — validation contract and result type
-- `LoadState<T>` — loading, loaded, empty or failed; a refresh keeps the last value
-- `appendPage` — joins the next `Page` onto a `LoadState<Page<T>>`, ignoring repeated or skipped pages
-- `DateFormatting` / `SyzygyDateStyle` — date formatting contract (no implementation in Foundation)
+- `LoadState<T>` — screen state: `loading`, `loaded`, `empty` or `failed`; a refresh or failure keeps the last value. Two failed states are equal when the error `code` and `message` and the previous values are equal
+- `appendPage` — joins the next `Page<T>` onto a `LoadState<Page<T>>`; a repeated, old or skipped page number leaves it unchanged
+- `DateFormatting` / `SyzygyDateStyle` — date formatting contract (`short`, `medium`, `time`, `relative`); Foundation ships no implementation
 
 ### Contracts
 
-#### NetworkClientProtocol
+**NetworkClientProtocol**
 
 ```kotlin
 interface NetworkClientProtocol {
@@ -124,7 +102,7 @@ interface NetworkClientProtocol {
 }
 ```
 
-#### ConnectivityProvider
+**ConnectivityProvider**
 
 ```kotlin
 interface ConnectivityProvider {
@@ -134,7 +112,7 @@ interface ConnectivityProvider {
 }
 ```
 
-#### AuthProvider
+**AuthProvider**
 
 ```kotlin
 interface AuthProvider {
@@ -165,7 +143,7 @@ suspend fun observeAuth(auth: AuthProvider) {
 }
 ```
 
-#### StorageProvider
+**StorageProvider**
 
 ```kotlin
 interface StorageProvider {
@@ -200,7 +178,7 @@ suspend fun remember(storage: StorageProvider): Point? {
 }
 ```
 
-#### WebSocketProvider
+**WebSocketProvider**
 
 ```kotlin
 interface WebSocketProvider {
@@ -216,7 +194,7 @@ interface WebSocketProvider {
 
 `messages` stays usable across `disconnect()` and reconnects, and completes only on `dispose()`. Sending without an open connection, or connecting after `dispose()`, throws `WebSocketError` (code `network_unavailable`).
 
-#### Analytics
+**Analytics**
 
 `AnalyticsValue` is the one type for event properties and user traits: text, integer, decimal, boolean, list or object. Events compare their values deeply.
 
@@ -236,7 +214,7 @@ fun recordPurchase(analytics: AnalyticsProvider) {
 }
 ```
 
-#### Other contracts
+**Other contracts**
 
 - `AnalyticsProvider` / `AnalyticsEvent` / `AnalyticsValue` — analytics contract
 - `LoggerProtocol` / `LogLevel` / `LogEntry` — logging contract
@@ -253,12 +231,12 @@ fun recordPurchase(analytics: AnalyticsProvider) {
 - `SyzygyError` — base error interface
 - `SyzygyErrorCode` — typed, extensible error codes
 - `SyzygyErrorSeverity` — error severity levels
-- `isRetryable` — on `SyzygyErrorCode` and `SyzygyError`: true for `timeout`, `server_error` and `network_unavailable`
+- `isRetryable` — on `SyzygyErrorCode` and `SyzygyError`: true for `timeout`, `network_unavailable`, `server_error` and every `server_error_500` to `server_error_599`
 - `SyzygyFoundationError` — typed error sealed class; every case is a `SyzygyError`
 - `SyzygyStorageError` — storage conversion failures
 - `WebSocketError` — failed WebSocket operations
 
-#### SyzygyFoundationError cases
+**SyzygyFoundationError cases**
 
 | Case | `code` | `severity` |
 |---|---|---|
@@ -279,10 +257,6 @@ fun report(
     }
 }
 ```
-
-### Breaking Changes (v3.5.0)
-
-Storage, analytics values and the WebSocket contract changed. See the migration list in [CHANGELOG.md](CHANGELOG.md).
 
 ### Testing Support
 
@@ -358,12 +332,39 @@ class FetchTests {
 
 - Async pattern: `suspend` functions / Kotlin coroutines
 - `SyzygyError` is a Kotlin interface — implementations must extend `Exception`
-- `ConnectivityProvider`: self-detecting via `ConnectivityManager`
+- `ConnectivityProvider`: a contract only; `syzygy-services-android` detects with `AndroidConnectivityProvider`
 - `SyzygyBuildInfo`: inject at app startup from `BuildConfig`
 
 ## Contributing
 
 Contributions are welcome. Please follow the [Syzygy engineering standards](https://github.com/Syzygy-Hub/.github/tree/main/engineering/standards) when submitting pull requests.
+
+### Development Setup
+
+**JDK**
+
+Local builds require **JDK 17**. The Gradle daemon JVM is pinned to JDK 17 via `gradle/gradle-daemon-jvm.properties`. Builds with JDK 25 are known to fail; JDK 21 (LTS) is also compatible.
+
+**Known Gradle Warnings**
+
+A pre-existing **Gradle 10 deprecation warning** is emitted during configuration of the `ktlintCli` configuration — it is non-blocking and does not affect build correctness or test results. It will be resolved in a future Gradle 10 migration. This warning is tracked in `build.gradle.kts` with a dated TODO comment.
+
+## Releases
+
+Releases follow the Syzygy tag-push release flow:
+
+1. Create a `release/X.X.X` branch
+2. Bump the version in `syzygy.yml`, `build.gradle.kts` (`syzygyVersion` variable), the README badge, and `CHANGELOG.md`
+3. Open a PR to `main` and wait for CI to pass
+4. Merge the PR
+5. Push the tag: `git tag X.X.X` and `git push origin X.X.X`
+6. The tag push triggers the org-level release workflow which validates `syzygy.yml` matches the tag, extracts the CHANGELOG entry, and creates the GitHub Release. JitPack auto-builds from the tag.
+
+For the full release standard see the [Syzygy-Hub/.github release standard](https://github.com/Syzygy-Hub/.github/blob/main/engineering/standards/release-standard.md).
+
+### Upgrading from 3.0.0
+
+Storage, analytics values and the WebSocket contract changed. See the migration list in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

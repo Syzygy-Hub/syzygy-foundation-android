@@ -8,15 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
-## [3.5.7] - 2026-12-28
+## [3.5.7] - 2026-12-29
 
 ### Added
 - `LoadState<T>` with `startLoading`, `succeed`, `fail` and `map`
 - `appendPage` — joins the next `Page` onto a `LoadState<Page<T>>`
-- `isRetryable` on `SyzygyErrorCode` and `SyzygyError`
+- `isRetryable` on `SyzygyErrorCode` and `SyzygyError`: `timeout`, `network_unavailable`, `server_error` and `server_error_500` to `server_error_599`
 - `DateFormatting` contract and `SyzygyDateStyle`
 
 ### Changed
+- Two `LoadState.Failed` states are equal when the error `code` and `message` and the previous values are equal
 - Built with Kotlin 2.2.10; binary compatibility with 3.5.0 is kept
 
 ## [3.5.0] - 2026-12-25
@@ -251,7 +252,8 @@ socket.messages.collect { message ->
 - CI coverage summary step added (test report path written to `GITHUB_STEP_SUMMARY`)
 - README rewritten to Syzygy engineering standard
 
-[Unreleased]: https://github.com/Syzygy-Hub/syzygy-foundation-android/compare/3.5.0...HEAD
+[Unreleased]: https://github.com/Syzygy-Hub/syzygy-foundation-android/compare/3.5.7...HEAD
+[3.5.7]: https://github.com/Syzygy-Hub/syzygy-foundation-android/compare/3.5.0...3.5.7
 [3.5.0]: https://github.com/Syzygy-Hub/syzygy-foundation-android/compare/3.0.0...3.5.0
 [3.0.0]: https://github.com/Syzygy-Hub/syzygy-foundation-android/compare/2.0.0...3.0.0
 [2.0.0]: https://github.com/Syzygy-Hub/syzygy-foundation-android/compare/1.2.0...2.0.0

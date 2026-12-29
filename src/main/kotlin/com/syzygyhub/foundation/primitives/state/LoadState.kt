@@ -19,8 +19,23 @@ sealed class LoadState<out T : Any> {
     /** Loading succeeded and there is nothing to show. */
     data object Empty : LoadState<Nothing>()
 
-    /** Loading failed with [error], with the value from before if there was one. */
-    data class Failed<out T : Any>(override val error: SyzygyError, val previous: T? = null) : LoadState<T>()
+    /**
+     * Loading failed with [error], with the value from before if there was one.
+     *
+     * Two failed states are equal when the error `code` and `message` are equal and the previous values are equal.
+     */
+    data class Failed<out T : Any>(override val error: SyzygyError, val previous: T? = null) : LoadState<T>() {
+        override fun equals(other: Any?): Boolean =
+            this === other ||
+                (
+                    other is Failed<*> &&
+                        error.code == other.error.code &&
+                        error.message == other.error.message &&
+                        previous == other.previous
+                )
+
+        override fun hashCode(): Int = listOf(error.code.rawValue, error.message, previous).hashCode()
+    }
 
     /** The loaded value, else the previous value, else `null`. */
     open val value: T?
