@@ -34,11 +34,11 @@ Foundation defines the shared contracts that all peer layers consume. These cont
 
 | Platform | Min Version | Package Manager | Status |
 |---|---|---|---|
-| Android | API 26+ | JitPack | ✅ Supported |
+| Android | API 29+ | JitPack | ✅ Supported |
 
 ## Requirements
 
-- Android API 26+
+- Android API 29+
 - Kotlin 2.2+
 - Android Studio Ladybug or later
 - AGP 8.0+
