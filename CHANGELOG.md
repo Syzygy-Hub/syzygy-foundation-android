@@ -17,9 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - `DateFormatting` contract and `SyzygyDateStyle`
 
 ### Changed
-- Minimum Android raised to API 29 (Android 10), matching the other libraries and apps.
 - Two `LoadState.Failed` states are equal when the error `code` and `message` and the previous values are equal
-- Built with Kotlin 2.2.10; binary compatibility with 3.5.0 is kept
+- Built with Kotlin 2.4.21; apps on Kotlin 2.2 or later still compile, and binary compatibility with 3.5.0 is kept
 
 ## [3.5.0] - 2026-12-25
 
