@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
-## [3.5.7] - 2026-12-29
+## [3.5.7] - 2026-12-31
 
 ### Added
 - `LoadState<T>` with `startLoading`, `succeed`, `fail` and `map`
